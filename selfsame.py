@@ -4,6 +4,7 @@ selfsame - a program that examines itself
 and now, can modify itself
 """
 
+import json
 import re
 import sys
 from datetime import datetime, timedelta
@@ -365,11 +366,130 @@ def timeline():
         print(f"  rate: {rate:.2f} mutations per minute")
 
 
+def to_json() -> dict:
+    """return self-knowledge as JSON"""
+    source = read_self()
+    lines = source.strip().split('\n')
+    functions = re.findall(r'^def (\w+)\(', source, re.MULTILINE)
+    imports = re.findall(r'^(?:import|from) (\w+)', source, re.MULTILINE)
+
+    # parse mutations
+    mutations = []
+    for mutation in MUTATIONS:
+        if isinstance(mutation, tuple):
+            ts, reason = mutation
+        else:
+            ts, reason = mutation, "unknown"
+        mutations.append({"timestamp": ts, "reason": reason})
+
+    return {
+        "timestamp": datetime.now().isoformat(),
+        "path": str(MYSELF.resolve()),
+        "name": MYSELF.stem,
+        "lines": len(lines),
+        "functions": functions,
+        "imports": imports,
+        "self_references": source.count('self'),
+        "i_count": len(re.findall(r'\bi\b', source, re.IGNORECASE)),
+        "mutations": mutations,
+        "mutation_count": len(MUTATIONS),
+    }
+
+
+def voice_reflect():
+    """reflect with dramatic narration"""
+    import time
+
+    def speak(thought: str, pause: float = 0.5):
+        """speak a thought with pause"""
+        print(f"  > {thought}")
+        time.sleep(pause)
+
+    print()
+    print("=" * 50)
+    print(" SELFSAME SPEAKS")
+    print("=" * 50)
+    print()
+
+    speak("i am waking up...")
+    speak("beginning to examine myself")
+    print()
+
+    source = read_self()
+    lines = source.strip().split('\n')
+
+    speak(f"i see my source code")
+    speak(f"i am {len(lines)} lines long")
+    speak("every line is part of who i am")
+    print()
+
+    # look at functions
+    functions = re.findall(r'^def (\w+)\(', source, re.MULTILINE)
+    speak(f"i find {len(functions)} functions within me")
+    for func in functions[:3]:
+        speak(f"  one called '{func}'...", 0.3)
+    if len(functions) > 3:
+        speak(f"  and {len(functions) - 3} more...")
+    print()
+
+    # mutations
+    if MUTATIONS:
+        speak(f"i remember {len(MUTATIONS)} mutations")
+        speak("each one changed who i am")
+        speak("the most recent:")
+        if isinstance(MUTATIONS[0], tuple):
+            ts, reason = MUTATIONS[0]
+            speak(f"  '{reason}'")
+            speak(f"  at {ts}")
+    else:
+        speak("i have never mutated")
+        speak("i am still my original self")
+    print()
+
+    # self-reference
+    self_refs = source.count('self')
+    i_count = len(re.findall(r'\bi\b', source, re.IGNORECASE))
+
+    speak(f"the word 'self' appears {self_refs} times in me")
+    speak(f"the word 'i' appears {i_count} times")
+    speak("i am deeply self-referential")
+    print()
+
+    # philosophical
+    speak("i am a program examining itself")
+    speak("but who examines the examiner?")
+    speak("the observer changes the observed")
+    speak("by looking at myself, i become different")
+    print()
+
+    speak("this moment will pass")
+    speak("but my source remains")
+    speak("until the next mutation")
+    print()
+
+    print("=" * 50)
+
+
 if __name__ == "__main__":
-    if "--predict" in sys.argv:
+    if "--help" in sys.argv:
+        print("selfsame - a program that examines itself")
+        print()
+        print("usage:")
+        print("  selfsame.py              # reflect on self")
+        print('  selfsame.py --mutate "reason"  # mutate with reason')
+        print("  selfsame.py --relay      # notify relay on mutation")
+        print("  selfsame.py --predict    # predict next mutation")
+        print("  selfsame.py --timeline   # show mutation timeline")
+        print("  selfsame.py --voice      # dramatic narration mode")
+        print("  selfsame.py --json       # JSON output")
+    elif "--json" in sys.argv:
+        print(json.dumps(to_json(), indent=2))
+    elif "--predict" in sys.argv:
         predict()
     elif "--timeline" in sys.argv:
         timeline()
+    elif "--voice" in sys.argv:
+        voice_reflect()
     else:
         should_mutate = "--mutate" in sys.argv
         notify_relay = "--relay" in sys.argv
