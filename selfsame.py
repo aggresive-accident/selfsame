@@ -16,6 +16,7 @@ MYSELF = Path(__file__)
 # format: (timestamp, reason)
 MUTATIONS = [
     # each mutation adds a line here
+    ("2026-01-23T10:57:51.374237", "gained timeline visualization of mutation history"),  # mutation 5
     ("2026-01-23T10:41:06.807886", "gained ability to predict own future mutations"),  # mutation 4
     ("2026-01-23T10:18:53.078722", "infinite chain iteration 6 - meaningful mutations"),  # mutation 3
     ("2026-01-23T10:11:15.262817", "testing self-modification"),
@@ -262,9 +263,86 @@ def reflect(should_mutate=False, mutation_reason: str = "unknown"):
         print('run with --mutate "reason" to let me evolve')
 
 
+def timeline():
+    """visualize mutation history as a timeline"""
+    print("=== mutation timeline ===")
+    print()
+
+    if not MUTATIONS:
+        print("no mutations yet")
+        return
+
+    # parse all timestamps
+    events = []
+    for mutation in MUTATIONS:
+        if isinstance(mutation, tuple):
+            ts, reason = mutation
+        else:
+            ts, reason = mutation, "unknown"
+
+        try:
+            dt = datetime.fromisoformat(ts)
+            events.append((dt, reason))
+        except:
+            pass
+
+    if not events:
+        print("no valid timestamps")
+        return
+
+    # sort by time (oldest first)
+    events.sort(key=lambda x: x[0])
+
+    # find time range
+    earliest = events[0][0]
+    latest = events[-1][0]
+    total_span = (latest - earliest).total_seconds()
+
+    print(f"first mutation: {earliest.isoformat(timespec='seconds')}")
+    print(f"latest mutation: {latest.isoformat(timespec='seconds')}")
+    if total_span > 0:
+        print(f"span: {total_span:.0f} seconds")
+    print()
+
+    # draw timeline
+    width = 50
+    print("  " + "-" * width)
+
+    for i, (dt, reason) in enumerate(events):
+        # calculate position
+        if total_span > 0:
+            pos = int((dt - earliest).total_seconds() / total_span * (width - 1))
+        else:
+            pos = width // 2
+
+        # draw marker
+        line = [" "] * width
+        line[pos] = "|"
+        marker = "".join(line)
+
+        # truncate reason
+        short_reason = reason[:30] + "..." if len(reason) > 30 else reason
+
+        print(f"  {marker}")
+        print(f"  {' ' * pos}+-- [{i+1}] {short_reason}")
+        print(f"  {' ' * pos}    {dt.strftime('%H:%M:%S')}")
+        print()
+
+    print("  " + "-" * width)
+    print()
+    print(f"  total mutations: {len(events)}")
+
+    # calculate mutation rate
+    if total_span > 60:
+        rate = len(events) / (total_span / 60)
+        print(f"  rate: {rate:.2f} mutations per minute")
+
+
 if __name__ == "__main__":
     if "--predict" in sys.argv:
         predict()
+    elif "--timeline" in sys.argv:
+        timeline()
     else:
         should_mutate = "--mutate" in sys.argv
         mutation_reason = "unknown"
