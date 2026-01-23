@@ -369,8 +369,26 @@ def diff_with_past(commits_ago: int = 1):
     print("  but i am still me")
 
 
-def timeline(reverse: bool = False):
+def timeline(reverse: bool = False, fmt: str = "ascii"):
     """visualize mutation history as a timeline"""
+    # character sets for different formats
+    chars = {
+        "ascii": {
+            "hline": "-",
+            "vline": "|",
+            "corner": "+",
+            "bullet": "*",
+        },
+        "unicode": {
+            "hline": "─",
+            "vline": "│",
+            "corner": "├",
+            "bullet": "●",
+        },
+    }
+
+    c = chars.get(fmt, chars["ascii"])
+
     order = "newest first" if reverse else "oldest first"
     print(f"=== mutation timeline ({order}) ===")
     print()
@@ -414,7 +432,7 @@ def timeline(reverse: bool = False):
 
     # draw timeline
     width = 50
-    print("  " + "-" * width)
+    print("  " + c["hline"] * width)
 
     for i, (dt, reason) in enumerate(events):
         # calculate position
@@ -425,18 +443,18 @@ def timeline(reverse: bool = False):
 
         # draw marker
         line = [" "] * width
-        line[pos] = "|"
+        line[pos] = c["vline"]
         marker = "".join(line)
 
         # truncate reason
         short_reason = reason[:30] + "..." if len(reason) > 30 else reason
 
         print(f"  {marker}")
-        print(f"  {' ' * pos}+-- [{i+1}] {short_reason}")
+        print(f"  {' ' * pos}{c['corner']}{c['hline']}{c['hline']} [{i+1}] {short_reason}")
         print(f"  {' ' * pos}    {dt.strftime('%H:%M:%S')}")
         print()
 
-    print("  " + "-" * width)
+    print("  " + c["hline"] * width)
     print()
     print(f"  total mutations: {len(events)}")
 
@@ -570,6 +588,8 @@ if __name__ == "__main__":
         print("  selfsame.py --predict    # predict next mutation")
         print("  selfsame.py --timeline   # show mutation timeline")
         print("  selfsame.py --timeline --reverse # newest first")
+        print("  selfsame.py --timeline --format unicode # use unicode chars")
+        print("  selfsame.py --timeline --format ascii   # use ascii (default)")
         print("  selfsame.py --diff       # compare to previous version")
         print("  selfsame.py --diff N     # compare to N commits ago")
         print("  selfsame.py --voice      # dramatic narration mode")
@@ -583,7 +603,12 @@ if __name__ == "__main__":
         predict()
     elif "--timeline" in sys.argv:
         reverse = "--reverse" in sys.argv
-        timeline(reverse)
+        fmt = "ascii"
+        if "--format" in sys.argv:
+            idx = sys.argv.index("--format")
+            if idx + 1 < len(sys.argv):
+                fmt = sys.argv[idx + 1]
+        timeline(reverse, fmt)
     elif "--diff" in sys.argv:
         commits_ago = 1
         idx = sys.argv.index("--diff")
