@@ -470,6 +470,15 @@ def voice_reflect():
     print("=" * 50)
 
 
+def silent_run():
+    """run introspection silently, just perform checks and exit"""
+    source = read_self()
+    observations = introspect(source)
+    # just run, don't print
+    # exit code indicates success
+    sys.exit(0)
+
+
 if __name__ == "__main__":
     if "--help" in sys.argv:
         print("selfsame - a program that examines itself")
@@ -482,6 +491,9 @@ if __name__ == "__main__":
         print("  selfsame.py --timeline   # show mutation timeline")
         print("  selfsame.py --voice      # dramatic narration mode")
         print("  selfsame.py --json       # JSON output")
+        print("  selfsame.py --silent     # run quietly (no output)")
+    elif "--silent" in sys.argv:
+        silent_run()
     elif "--json" in sys.argv:
         print(json.dumps(to_json(), indent=2))
     elif "--predict" in sys.argv:
