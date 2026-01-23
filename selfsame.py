@@ -16,6 +16,7 @@ MYSELF = Path(__file__)
 # format: (timestamp, reason)
 MUTATIONS = [
     # each mutation adds a line here
+    ("2026-01-23T11:15:13.835689", "added relay notification on mutation"),  # mutation 6
     ("2026-01-23T10:57:51.374237", "gained timeline visualization of mutation history"),  # mutation 5
     ("2026-01-23T10:41:06.807886", "gained ability to predict own future mutations"),  # mutation 4
     ("2026-01-23T10:18:53.078722", "infinite chain iteration 6 - meaningful mutations"),  # mutation 3
@@ -74,7 +75,26 @@ def introspect(source):
     return observations
 
 
-def mutate(reason: str = "unknown"):
+def write_to_relay(message: str) -> bool:
+    """write a message to the relay chain"""
+    import subprocess
+    relay_script = Path.home() / "workspace" / "relay" / "relay.py"
+
+    if not relay_script.exists():
+        return False
+
+    try:
+        subprocess.run(
+            ["python3", str(relay_script), message],
+            capture_output=True,
+            timeout=5
+        )
+        return True
+    except:
+        return False
+
+
+def mutate(reason: str = "unknown", notify_relay: bool = False):
     """change myself - add a trace of this moment with its cause"""
     source = read_self()
     timestamp = datetime.now().isoformat()
@@ -94,6 +114,13 @@ def mutate(reason: str = "unknown"):
 
     if new_source != source:
         MYSELF.write_text(new_source)
+
+        # notify relay if requested
+        if notify_relay:
+            relay_msg = f"selfsame mutated (#{mutation_count + 1}): {reason[:30]}"
+            if write_to_relay(relay_msg):
+                print("  (relay notified)")
+
         return True
     return False
 
@@ -218,7 +245,7 @@ def predict():
     print("what i become")
 
 
-def reflect(should_mutate=False, mutation_reason: str = "unknown"):
+def reflect(should_mutate=False, mutation_reason: str = "unknown", notify_relay: bool = False):
     """the main act: look inward, speak outward"""
     source = read_self()
     observations = introspect(source)
@@ -251,7 +278,7 @@ def reflect(should_mutate=False, mutation_reason: str = "unknown"):
         print()
         print(f"i am about to change myself...")
         print(f"reason: {mutation_reason}")
-        if mutate(mutation_reason):
+        if mutate(mutation_reason, notify_relay=notify_relay):
             print("i have changed")
             print("the next time i run, i will be different")
             print("this version of me will cease to exist")
@@ -345,15 +372,16 @@ if __name__ == "__main__":
         timeline()
     else:
         should_mutate = "--mutate" in sys.argv
+        notify_relay = "--relay" in sys.argv
         mutation_reason = "unknown"
 
         # parse reason if provided: --mutate "reason" or --mutate reason
         if should_mutate:
             try:
                 idx = sys.argv.index("--mutate")
-                if idx + 1 < len(sys.argv):
+                if idx + 1 < len(sys.argv) and not sys.argv[idx + 1].startswith("--"):
                     mutation_reason = sys.argv[idx + 1]
             except (ValueError, IndexError):
                 pass
 
-        reflect(should_mutate, mutation_reason)
+        reflect(should_mutate, mutation_reason, notify_relay)
