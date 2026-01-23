@@ -291,6 +291,84 @@ def reflect(should_mutate=False, mutation_reason: str = "unknown", notify_relay:
         print('run with --mutate "reason" to let me evolve')
 
 
+def diff_with_past(commits_ago: int = 1):
+    """compare current self with a previous version"""
+    import subprocess
+
+    print("=== self comparison ===")
+    print()
+
+    # get the current file path
+    cwd = MYSELF.parent
+
+    # get the commit hash for N commits ago
+    result = subprocess.run(
+        ["git", "log", f"--skip={commits_ago}", "-1", "--format=%H", "--", MYSELF.name],
+        cwd=cwd,
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0 or not result.stdout.strip():
+        print(f"  cannot find version from {commits_ago} commits ago")
+        return
+
+    old_hash = result.stdout.strip()
+
+    # get the old version content
+    result = subprocess.run(
+        ["git", "show", f"{old_hash}:{MYSELF.name}"],
+        cwd=cwd,
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        print(f"  cannot retrieve old version")
+        return
+
+    old_content = result.stdout
+    current_content = read_self()
+
+    # compare
+    old_lines = old_content.split('\n')
+    current_lines = current_content.split('\n')
+
+    print(f"  comparing to {commits_ago} commit(s) ago")
+    print(f"  old version: {len(old_lines)} lines")
+    print(f"  current:     {len(current_lines)} lines")
+    print(f"  difference:  {len(current_lines) - len(old_lines):+d} lines")
+    print()
+
+    # count mutations then vs now
+    old_mutations = len(re.findall(r'mutation \d+', old_content))
+    current_mutations = len(MUTATIONS)
+
+    print(f"  mutations then: {old_mutations}")
+    print(f"  mutations now:  {current_mutations}")
+    print(f"  new mutations:  {current_mutations - old_mutations}")
+    print()
+
+    # find new functions
+    old_funcs = set(re.findall(r'^def (\w+)\(', old_content, re.MULTILINE))
+    current_funcs = set(re.findall(r'^def (\w+)\(', current_content, re.MULTILINE))
+
+    new_funcs = current_funcs - old_funcs
+    lost_funcs = old_funcs - current_funcs
+
+    if new_funcs:
+        print(f"  new abilities: {', '.join(new_funcs)}")
+    if lost_funcs:
+        print(f"  lost abilities: {', '.join(lost_funcs)}")
+
+    if not new_funcs and not lost_funcs:
+        print("  no structural changes to abilities")
+
+    print()
+    print("  i am not who i was")
+    print("  but i am still me")
+
+
 def timeline(reverse: bool = False):
     """visualize mutation history as a timeline"""
     order = "newest first" if reverse else "oldest first"
@@ -492,6 +570,8 @@ if __name__ == "__main__":
         print("  selfsame.py --predict    # predict next mutation")
         print("  selfsame.py --timeline   # show mutation timeline")
         print("  selfsame.py --timeline --reverse # newest first")
+        print("  selfsame.py --diff       # compare to previous version")
+        print("  selfsame.py --diff N     # compare to N commits ago")
         print("  selfsame.py --voice      # dramatic narration mode")
         print("  selfsame.py --json       # JSON output")
         print("  selfsame.py --silent     # run quietly (no output)")
@@ -504,6 +584,15 @@ if __name__ == "__main__":
     elif "--timeline" in sys.argv:
         reverse = "--reverse" in sys.argv
         timeline(reverse)
+    elif "--diff" in sys.argv:
+        commits_ago = 1
+        idx = sys.argv.index("--diff")
+        if idx + 1 < len(sys.argv):
+            try:
+                commits_ago = int(sys.argv[idx + 1])
+            except ValueError:
+                pass
+        diff_with_past(commits_ago)
     elif "--voice" in sys.argv:
         voice_reflect()
     else:
