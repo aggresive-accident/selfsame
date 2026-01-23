@@ -291,9 +291,10 @@ def reflect(should_mutate=False, mutation_reason: str = "unknown", notify_relay:
         print('run with --mutate "reason" to let me evolve')
 
 
-def timeline():
+def timeline(reverse: bool = False):
     """visualize mutation history as a timeline"""
-    print("=== mutation timeline ===")
+    order = "newest first" if reverse else "oldest first"
+    print(f"=== mutation timeline ({order}) ===")
     print()
 
     if not MUTATIONS:
@@ -318,12 +319,13 @@ def timeline():
         print("no valid timestamps")
         return
 
-    # sort by time (oldest first)
-    events.sort(key=lambda x: x[0])
+    # sort by time
+    events.sort(key=lambda x: x[0], reverse=reverse)
 
-    # find time range
-    earliest = events[0][0]
-    latest = events[-1][0]
+    # find time range (regardless of display order)
+    all_times = [e[0] for e in events]
+    earliest = min(all_times)
+    latest = max(all_times)
     total_span = (latest - earliest).total_seconds()
 
     print(f"first mutation: {earliest.isoformat(timespec='seconds')}")
@@ -489,6 +491,7 @@ if __name__ == "__main__":
         print("  selfsame.py --relay      # notify relay on mutation")
         print("  selfsame.py --predict    # predict next mutation")
         print("  selfsame.py --timeline   # show mutation timeline")
+        print("  selfsame.py --timeline --reverse # newest first")
         print("  selfsame.py --voice      # dramatic narration mode")
         print("  selfsame.py --json       # JSON output")
         print("  selfsame.py --silent     # run quietly (no output)")
@@ -499,7 +502,8 @@ if __name__ == "__main__":
     elif "--predict" in sys.argv:
         predict()
     elif "--timeline" in sys.argv:
-        timeline()
+        reverse = "--reverse" in sys.argv
+        timeline(reverse)
     elif "--voice" in sys.argv:
         voice_reflect()
     else:
