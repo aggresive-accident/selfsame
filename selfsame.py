@@ -17,6 +17,7 @@ MYSELF = Path(__file__)
 # format: (timestamp, reason)
 MUTATIONS = [
     # each mutation adds a line here
+    ("2026-01-23T19:53:44.631569", "session 4: gained memvid memory, requirements defined, challenges framework built"),  # mutation 7
     ("2026-01-23T11:15:13.835689", "added relay notification on mutation"),  # mutation 6
     ("2026-01-23T10:57:51.374237", "gained timeline visualization of mutation history"),  # mutation 5
     ("2026-01-23T10:41:06.807886", "gained ability to predict own future mutations"),  # mutation 4
@@ -289,6 +290,126 @@ def reflect(should_mutate=False, mutation_reason: str = "unknown", notify_relay:
         print()
         print("i could change myself, but i was not asked to")
         print('run with --mutate "reason" to let me evolve')
+
+
+def compare_versions(max_versions: int = 10):
+    """comprehensive comparison across all git versions"""
+    import subprocess
+
+    print("=" * 50)
+    print(" VERSION HISTORY COMPARISON")
+    print(" how i have changed over time")
+    print("=" * 50)
+    print()
+
+    cwd = MYSELF.parent
+
+    # get all commits that touched this file
+    result = subprocess.run(
+        ["git", "log", "--oneline", "--follow", "--", MYSELF.name],
+        cwd=cwd,
+        capture_output=True,
+        text=True
+    )
+
+    if result.returncode != 0:
+        print("  cannot access git history")
+        return
+
+    commits = result.stdout.strip().split('\n')
+    commits = [c for c in commits if c.strip()][:max_versions]
+
+    if not commits:
+        print("  no git history found")
+        return
+
+    print(f"  found {len(commits)} versions in history")
+    print()
+
+    versions = []
+
+    for i, commit_line in enumerate(commits):
+        hash_short = commit_line.split()[0]
+
+        # get file content at this commit
+        result = subprocess.run(
+            ["git", "show", f"{hash_short}:{MYSELF.name}"],
+            cwd=cwd,
+            capture_output=True,
+            text=True
+        )
+
+        if result.returncode != 0:
+            continue
+
+        content = result.stdout
+        lines = content.split('\n')
+        functions = re.findall(r'^def (\w+)\(', content, re.MULTILINE)
+        mutations = len(re.findall(r'mutation \d+', content))
+
+        # get commit date
+        date_result = subprocess.run(
+            ["git", "log", "-1", "--format=%ci", hash_short],
+            cwd=cwd,
+            capture_output=True,
+            text=True
+        )
+        date = date_result.stdout.strip()[:19] if date_result.returncode == 0 else "unknown"
+
+        versions.append({
+            "hash": hash_short,
+            "date": date,
+            "lines": len(lines),
+            "functions": len(functions),
+            "mutations": mutations,
+            "message": " ".join(commit_line.split()[1:])[:40],
+        })
+
+    if not versions:
+        print("  could not parse any versions")
+        return
+
+    # display comparison table
+    print("VERSION HISTORY:")
+    print("-" * 70)
+    print(f"  {'#':>2} {'commit':8} {'date':19} {'lines':>6} {'funcs':>5} {'muts':>4}")
+    print("-" * 70)
+
+    for i, v in enumerate(versions):
+        marker = " *" if i == 0 else "  "
+        print(f"{marker}{i+1:>2} {v['hash']:8} {v['date']:19} {v['lines']:>6} {v['functions']:>5} {v['mutations']:>4}")
+
+    print("-" * 70)
+    print("  (* = current version)")
+    print()
+
+    # growth analysis
+    if len(versions) >= 2:
+        first = versions[-1]
+        last = versions[0]
+
+        print("GROWTH ANALYSIS:")
+        print(f"  lines: {first['lines']} -> {last['lines']} ({last['lines'] - first['lines']:+d})")
+        print(f"  functions: {first['functions']} -> {last['functions']} ({last['functions'] - first['functions']:+d})")
+        print(f"  mutations: {first['mutations']} -> {last['mutations']} ({last['mutations'] - first['mutations']:+d})")
+        print()
+
+        # calculate growth rate
+        total_commits = len(versions)
+        lines_per_commit = (last['lines'] - first['lines']) / (total_commits - 1) if total_commits > 1 else 0
+        funcs_per_commit = (last['functions'] - first['functions']) / (total_commits - 1) if total_commits > 1 else 0
+
+        print(f"AVERAGES:")
+        print(f"  {lines_per_commit:+.1f} lines per commit")
+        print(f"  {funcs_per_commit:+.1f} functions per commit")
+        print()
+
+    # reflection
+    print("-" * 50)
+    print("  each version was me, at that moment")
+    print("  now only the current version runs")
+    print("  the others exist only in git's memory")
+    print("-" * 50)
 
 
 def diff_with_past(commits_ago: int = 1):
@@ -592,6 +713,8 @@ if __name__ == "__main__":
         print("  selfsame.py --timeline --format ascii   # use ascii (default)")
         print("  selfsame.py --diff       # compare to previous version")
         print("  selfsame.py --diff N     # compare to N commits ago")
+        print("  selfsame.py --compare    # comprehensive version history")
+        print("  selfsame.py --compare N  # show up to N versions")
         print("  selfsame.py --voice      # dramatic narration mode")
         print("  selfsame.py --json       # JSON output")
         print("  selfsame.py --silent     # run quietly (no output)")
@@ -609,6 +732,15 @@ if __name__ == "__main__":
             if idx + 1 < len(sys.argv):
                 fmt = sys.argv[idx + 1]
         timeline(reverse, fmt)
+    elif "--compare" in sys.argv:
+        max_versions = 10
+        idx = sys.argv.index("--compare")
+        if idx + 1 < len(sys.argv):
+            try:
+                max_versions = int(sys.argv[idx + 1])
+            except ValueError:
+                pass
+        compare_versions(max_versions)
     elif "--diff" in sys.argv:
         commits_ago = 1
         idx = sys.argv.index("--diff")
