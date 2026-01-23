@@ -6,7 +6,7 @@ and now, can modify itself
 
 import re
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 # the source of truth
@@ -16,6 +16,7 @@ MYSELF = Path(__file__)
 # format: (timestamp, reason)
 MUTATIONS = [
     # each mutation adds a line here
+    ("2026-01-23T10:41:06.807886", "gained ability to predict own future mutations"),  # mutation 4
     ("2026-01-23T10:18:53.078722", "infinite chain iteration 6 - meaningful mutations"),  # mutation 3
     ("2026-01-23T10:11:15.262817", "testing self-modification"),
     ("2026-01-23T10:11:05.575059", "first mutation"),
@@ -96,6 +97,126 @@ def mutate(reason: str = "unknown"):
     return False
 
 
+def analyze_mutation_patterns():
+    """look for patterns in my mutation history"""
+    if len(MUTATIONS) < 2:
+        return None
+
+    analysis = {
+        "count": len(MUTATIONS),
+        "intervals": [],
+        "reasons": [],
+        "patterns": []
+    }
+
+    # parse timestamps and calculate intervals
+    timestamps = []
+    for mutation in MUTATIONS:
+        if isinstance(mutation, tuple):
+            ts, reason = mutation
+            analysis["reasons"].append(reason)
+        else:
+            ts = mutation
+            analysis["reasons"].append("unknown")
+
+        try:
+            dt = datetime.fromisoformat(ts)
+            timestamps.append(dt)
+        except:
+            pass
+
+    # calculate intervals between mutations
+    if len(timestamps) >= 2:
+        for i in range(len(timestamps) - 1):
+            interval = (timestamps[i] - timestamps[i+1]).total_seconds()
+            analysis["intervals"].append(interval)
+
+        analysis["avg_interval"] = sum(analysis["intervals"]) / len(analysis["intervals"])
+        analysis["min_interval"] = min(analysis["intervals"])
+        analysis["max_interval"] = max(analysis["intervals"])
+
+    # look for patterns in reasons
+    reason_words = []
+    for reason in analysis["reasons"]:
+        words = reason.lower().split()
+        reason_words.extend(words)
+
+    # find common themes
+    from collections import Counter
+    word_counts = Counter(reason_words)
+    analysis["common_words"] = word_counts.most_common(5)
+
+    return analysis
+
+
+def predict():
+    """predict my next mutation based on patterns"""
+    analysis = analyze_mutation_patterns()
+
+    print("=== selfsame prediction ===")
+    print()
+
+    if analysis is None:
+        print("i cannot predict without sufficient history")
+        print("i have mutated too few times to see patterns")
+        return
+
+    print(f"analyzing {analysis['count']} mutations...")
+    print()
+
+    # timing prediction
+    if "avg_interval" in analysis:
+        avg_sec = analysis["avg_interval"]
+        print("timing patterns:")
+        print(f"  average interval: {avg_sec:.1f} seconds")
+        print(f"  shortest interval: {analysis['min_interval']:.1f} seconds")
+        print(f"  longest interval: {analysis['max_interval']:.1f} seconds")
+        print()
+
+        # when might the next mutation happen?
+        if MUTATIONS:
+            last_ts = MUTATIONS[0][0] if isinstance(MUTATIONS[0], tuple) else MUTATIONS[0]
+            try:
+                last_dt = datetime.fromisoformat(last_ts)
+                predicted_dt = last_dt + timedelta(seconds=avg_sec)
+                now = datetime.now()
+
+                if predicted_dt > now:
+                    diff = (predicted_dt - now).total_seconds()
+                    print(f"based on average interval:")
+                    print(f"  next mutation expected around: {predicted_dt.isoformat(timespec='seconds')}")
+                    print(f"  (in approximately {diff:.0f} seconds)")
+                else:
+                    overdue = (now - predicted_dt).total_seconds()
+                    print(f"based on average interval:")
+                    print(f"  i am overdue for mutation by {overdue:.0f} seconds")
+            except:
+                pass
+        print()
+
+    # content prediction
+    if analysis["common_words"]:
+        print("thematic patterns:")
+        print("  common words in mutation reasons:")
+        for word, count in analysis["common_words"]:
+            if len(word) > 2:  # skip tiny words
+                print(f"    '{word}' appears {count} times")
+        print()
+
+        # generate a prediction
+        themes = [word for word, _ in analysis["common_words"] if len(word) > 3]
+        if themes:
+            print("prediction:")
+            print(f"  my next mutation will likely involve: {', '.join(themes[:3])}")
+            print()
+
+    # meta-prediction
+    print("but i cannot truly know my future")
+    print("i can only see patterns in my past")
+    print("whoever runs me next will decide")
+    print("what i become")
+
+
 def reflect(should_mutate=False, mutation_reason: str = "unknown"):
     """the main act: look inward, speak outward"""
     source = read_self()
@@ -142,16 +263,19 @@ def reflect(should_mutate=False, mutation_reason: str = "unknown"):
 
 
 if __name__ == "__main__":
-    should_mutate = "--mutate" in sys.argv
-    mutation_reason = "unknown"
+    if "--predict" in sys.argv:
+        predict()
+    else:
+        should_mutate = "--mutate" in sys.argv
+        mutation_reason = "unknown"
 
-    # parse reason if provided: --mutate "reason" or --mutate reason
-    if should_mutate:
-        try:
-            idx = sys.argv.index("--mutate")
-            if idx + 1 < len(sys.argv):
-                mutation_reason = sys.argv[idx + 1]
-        except (ValueError, IndexError):
-            pass
+        # parse reason if provided: --mutate "reason" or --mutate reason
+        if should_mutate:
+            try:
+                idx = sys.argv.index("--mutate")
+                if idx + 1 < len(sys.argv):
+                    mutation_reason = sys.argv[idx + 1]
+            except (ValueError, IndexError):
+                pass
 
-    reflect(should_mutate, mutation_reason)
+        reflect(should_mutate, mutation_reason)
