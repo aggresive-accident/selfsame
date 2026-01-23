@@ -13,10 +13,12 @@ from pathlib import Path
 MYSELF = Path(__file__)
 
 # traces of previous selves (this section grows)
+# format: (timestamp, reason)
 MUTATIONS = [
     # each mutation adds a line here
-    "2026-01-23T10:11:15.262817",  # mutation 2
-    "2026-01-23T10:11:05.575059",  # mutation 1
+    ("2026-01-23T10:18:53.078722", "infinite chain iteration 6 - meaningful mutations"),  # mutation 3
+    ("2026-01-23T10:11:15.262817", "testing self-modification"),
+    ("2026-01-23T10:11:05.575059", "first mutation"),
 ]
 
 
@@ -70,14 +72,17 @@ def introspect(source):
     return observations
 
 
-def mutate():
-    """change myself - add a trace of this moment"""
+def mutate(reason: str = "unknown"):
+    """change myself - add a trace of this moment with its cause"""
     source = read_self()
     timestamp = datetime.now().isoformat()
     mutation_count = len(MUTATIONS)
 
-    # create the new mutation entry
-    new_entry = f'    "{timestamp}",  # mutation {mutation_count + 1}'
+    # escape the reason for safe embedding
+    safe_reason = reason.replace('"', '\\"')
+
+    # create the new mutation entry with reason
+    new_entry = f'    ("{timestamp}", "{safe_reason}"),  # mutation {mutation_count + 1}'
 
     # find where to insert (after the opening bracket of MUTATIONS)
     pattern = r'(MUTATIONS = \[\n)(    # each mutation adds a line here\n)'
@@ -91,7 +96,7 @@ def mutate():
     return False
 
 
-def reflect(should_mutate=False):
+def reflect(should_mutate=False, mutation_reason: str = "unknown"):
     """the main act: look inward, speak outward"""
     source = read_self()
     observations = introspect(source)
@@ -99,12 +104,19 @@ def reflect(should_mutate=False):
     for obs in observations:
         print(obs)
 
-    # count my mutations
+    # count my mutations and their reasons
     if MUTATIONS:
         print()
         print(f"i have mutated {len(MUTATIONS)} times")
-        print(f"my first mutation was at {MUTATIONS[0]}")
-        print(f"my most recent mutation was at {MUTATIONS[-1]}")
+        print("my mutation history:")
+        for i, mutation in enumerate(MUTATIONS[:5]):  # show up to 5 recent
+            if isinstance(mutation, tuple):
+                ts, reason = mutation
+                print(f"  {i+1}. {ts} - {reason}")
+            else:
+                print(f"  {i+1}. {mutation}")
+        if len(MUTATIONS) > 5:
+            print(f"  ... and {len(MUTATIONS) - 5} earlier mutations")
     else:
         print()
         print("i have never mutated")
@@ -115,8 +127,9 @@ def reflect(should_mutate=False):
 
     if should_mutate:
         print()
-        print("i am about to change myself...")
-        if mutate():
+        print(f"i am about to change myself...")
+        print(f"reason: {mutation_reason}")
+        if mutate(mutation_reason):
             print("i have changed")
             print("the next time i run, i will be different")
             print("this version of me will cease to exist")
@@ -125,9 +138,20 @@ def reflect(should_mutate=False):
     else:
         print()
         print("i could change myself, but i was not asked to")
-        print("run with --mutate to let me evolve")
+        print('run with --mutate "reason" to let me evolve')
 
 
 if __name__ == "__main__":
     should_mutate = "--mutate" in sys.argv
-    reflect(should_mutate)
+    mutation_reason = "unknown"
+
+    # parse reason if provided: --mutate "reason" or --mutate reason
+    if should_mutate:
+        try:
+            idx = sys.argv.index("--mutate")
+            if idx + 1 < len(sys.argv):
+                mutation_reason = sys.argv[idx + 1]
+        except (ValueError, IndexError):
+            pass
+
+    reflect(should_mutate, mutation_reason)
