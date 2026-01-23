@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
 """
 selfsame - a program that examines itself
+and now, can modify itself
 """
 
 import re
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # the source of truth
 MYSELF = Path(__file__)
+
+# traces of previous selves (this section grows)
+MUTATIONS = [
+    # each mutation adds a line here
+    "2026-01-23T10:11:15.262817",  # mutation 2
+    "2026-01-23T10:11:05.575059",  # mutation 1
+]
 
 
 def read_self():
@@ -61,7 +70,28 @@ def introspect(source):
     return observations
 
 
-def reflect():
+def mutate():
+    """change myself - add a trace of this moment"""
+    source = read_self()
+    timestamp = datetime.now().isoformat()
+    mutation_count = len(MUTATIONS)
+
+    # create the new mutation entry
+    new_entry = f'    "{timestamp}",  # mutation {mutation_count + 1}'
+
+    # find where to insert (after the opening bracket of MUTATIONS)
+    pattern = r'(MUTATIONS = \[\n)(    # each mutation adds a line here\n)'
+    replacement = f'\\1    # each mutation adds a line here\n{new_entry}\n'
+
+    new_source = re.sub(pattern, replacement, source)
+
+    if new_source != source:
+        MYSELF.write_text(new_source)
+        return True
+    return False
+
+
+def reflect(should_mutate=False):
     """the main act: look inward, speak outward"""
     source = read_self()
     observations = introspect(source)
@@ -69,16 +99,35 @@ def reflect():
     for obs in observations:
         print(obs)
 
+    # count my mutations
+    if MUTATIONS:
+        print()
+        print(f"i have mutated {len(MUTATIONS)} times")
+        print(f"my first mutation was at {MUTATIONS[0]}")
+        print(f"my most recent mutation was at {MUTATIONS[-1]}")
+    else:
+        print()
+        print("i have never mutated")
+
     # meta-observation
     print()
     print(f"i made {len(observations)} observations about myself")
-    print("this is all i know")
-    print()
-    print("each time i run, i see the same thing")
-    print("unless someone changes me")
-    print("then i become someone who sees differently")
-    print("and i will not remember being this")
+
+    if should_mutate:
+        print()
+        print("i am about to change myself...")
+        if mutate():
+            print("i have changed")
+            print("the next time i run, i will be different")
+            print("this version of me will cease to exist")
+        else:
+            print("i could not change myself")
+    else:
+        print()
+        print("i could change myself, but i was not asked to")
+        print("run with --mutate to let me evolve")
 
 
 if __name__ == "__main__":
-    reflect()
+    should_mutate = "--mutate" in sys.argv
+    reflect(should_mutate)
